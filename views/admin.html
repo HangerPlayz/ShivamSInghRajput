@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>GOLDEN ERA · Admin</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#050505;color:#fff;font:15px/1.5 system-ui,sans-serif}.w{max-width:1200px;margin:auto;padding:24px}h1{font:700 1.15rem Georgia,serif;letter-spacing:.3em;color:#D4AF37;margin:0}
+.c{background:#111;border:1px solid #d4af3744;border-radius:14px;padding:18px}input,textarea,button{font:inherit;background:#0b0b0b;color:#fff;border:1px solid #444;border-radius:8px;padding:9px 12px;width:100%}
+button{cursor:pointer;width:auto}.p{background:linear-gradient(135deg,#FFD700,#D4AF37);color:#000;border:0;font-weight:600}.d{border-color:#c33;color:#f88}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:20px}
+.m img,.m video{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#000}.m>*+*{margin-top:8px}.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.s{color:#888;font-size:.8rem}
+#login{max-width:380px;margin:18vh auto}.err{color:#f88;min-height:1.3em}.tag{font-size:.7rem;padding:2px 9px;border-radius:99px;border:1px solid}.up{display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:center}
+@media(max-width:700px){.up{grid-template-columns:1fr}}</style></head><body>
+<div id="login" class="c" hidden><h1>GOLDEN ERA</h1><p class="s">Admin sign in</p><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><p class="err" id="le" role="alert"></p><button class="p" id="lg">Sign in</button></div>
+<div id="app" class="w" hidden><div class="top"><h1>GOLDEN ERA · ADMIN</h1><div class="r"><span class="s" id="st"></span><a href="/" style="color:#D4AF37">View site</a><button id="lo">Log out</button></div></div>
+<div class="c"><div class="up"><input id="cat" list="cl" placeholder="Category (new or existing)" aria-label="Category"><input id="fl" type="file" multiple accept="image/*,video/mp4,video/webm,video/quicktime" aria-label="Files"><button class="p" id="ub">Upload</button></div><datalist id="cl"></datalist><p class="s" id="us">Images up to 15 MB, videos up to 300 MB. Uploads stay unpublished until you publish them.</p></div>
+<div class="g" id="g"></div></div>
+<script>
+const $=s=>document.querySelector(s),H={'X-Requested-With':'fetch'},esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(u,o={}){const r=await fetch(u,{...o,headers:{...H,...(o.headers||{})},credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Request failed'),{status:r.status});return j}
+const mb=b=>(b/1048576).toFixed(1)+' MB';let items=[];
+async function load(){try{const d=await api('/api/admin/media');items=d.items;$('#login').hidden=true;$('#app').hidden=false;$('#st').textContent=d.usage.files+' files · '+mb(d.usage.bytes)+' used';$('#cl').innerHTML=d.categories.map(c=>`<option value="${esc(c)}">`).join('');draw()}catch(e){if(e.status===401){$('#app').hidden=true;$('#login').hidden=false}else alert(e.message)}}
+function draw(){$('#g').innerHTML=items.map(m=>`<div class="c m" data-id="${m.id}">${m.type==='video'?`<video controls preload="metadata" playsinline src="/uploads/${m.file}" ${m.thumb?`poster="/uploads/${m.thumb}"`:''}></video>`:`<img loading="lazy" alt="" src="/uploads/${m.file}">`}
+<div class="r"><span class="tag" style="color:${m.published?'#6f6':'#fa0'}">${m.published?'PUBLISHED':'DRAFT'}</span><span class="s">${m.type} · ${mb(m.size)}</span></div>
+<input class="t" value="${esc(m.title)}" aria-label="Title"><textarea class="ds" rows="2" placeholder="Description" aria-label="Description">${esc(m.description)}</textarea><input class="ct" list="cl" value="${esc(m.category)}" aria-label="Category">
+<div class="r"><button class="p sv">Save</button><button class="pb">${m.published?'Unpublish':'Publish'}</button>${m.type==='video'?'<button class="th">Thumbnail</button>':''}<button class="d dl">Delete</button></div></div>`).join('')||'<p class="s">No uploads yet.</p>'}
+$('#g').onclick=async e=>{const b=e.target.closest('button'),card=e.target.closest('.m');if(!b||!card)return;const id=card.dataset.id,m=items.find(x=>x.id===id);
+ try{if(b.classList.contains('sv'))await api('/api/admin/media/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:card.querySelector('.t').value,description:card.querySelector('.ds').value,category:card.querySelector('.ct').value})});
+ else if(b.classList.contains('pb'))await api('/api/admin/media/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({published:!m.published})});
+ else if(b.classList.contains('dl')){if(!confirm('Permanently delete “'+m.title+'”?'))return;await api('/api/admin/media/'+id,{method:'DELETE'})}
+ else if(b.classList.contains('th')){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const f=new FormData();f.append('thumb',i.files[0]);try{await api('/api/admin/media/'+id+'/thumb',{method:'POST',body:f});load()}catch(x){alert(x.message)}};i.click();return}
+ load()}catch(x){alert(x.message)}};
+$('#ub').onclick=()=>{const fs=$('#fl').files;if(!fs.length)return;const f=new FormData();f.append('category',$('#cat').value||'Uncategorised');for(const x of fs)f.append('files',x);
+ const x=new XMLHttpRequest();x.open('POST','/api/admin/media');x.setRequestHeader('X-Requested-With','fetch');x.upload.onprogress=e=>{$('#us').textContent='Uploading… '+Math.round(e.loaded/e.total*100)+'%'};
+ x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch{}$('#us').textContent=x.status<300?`Uploaded ${j.added}${j.skipped?`, skipped ${j.skipped} (too large)`:''}. Review and publish below.`:(j.error||'Upload failed');$('#fl').value='';load()};x.onerror=()=>$('#us').textContent='Upload failed';x.send(f)};
+async function login(){$('#le').textContent='';try{await api('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#pw').value})});$('#pw').value='';load()}catch(e){$('#le').textContent=e.message}}
+$('#lg').onclick=login;$('#pw').onkeydown=e=>{if(e.key==='Enter')login()};$('#lo').onclick=async()=>{await api('/api/admin/logout',{method:'POST'});load()};load();
+</script></body></html>
